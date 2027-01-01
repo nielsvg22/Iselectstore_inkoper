@@ -10,6 +10,7 @@ import { formatEuro, timeAgo } from "@/lib/format";
 import { getConfig } from "@/lib/settings/store";
 import { purchaseStatus } from "@/lib/radar/safety";
 import { SaveOpportunity } from "@/components/deal/save-opportunity";
+import { SendMessageAction } from "@/components/deal/send-message-action";
 import { AutoRefresh } from "@/components/radar-refresh";
 import { drivingWhere, validDriveSeconds, purchasePolicy } from "@/lib/radar/driving";
 import { cityScopeWhere, marktplaatsScope } from "@/lib/radar/locality";
@@ -258,6 +259,11 @@ export default async function DashboardPage({
                   <SaveOpportunity
                     id={ad.id}
                     saved={ad.userState === "FAVORITE"}
+                  />
+                  <SendMessageAction
+                    adId={ad.id}
+                    url={ad.url}
+                    isDemo={ad.isDemo}
                   />
                 </div>
               </div>

@@ -6,6 +6,7 @@ import { formatEuro, formatPct, timeAgo } from "@/lib/format";
 import { hiRes } from "@/lib/images";
 import type { DealBandKey, RiskLevelKey } from "@/lib/types";
 import { BandBadge, RiskBadge, ScoreRing, Stat } from "./ui";
+import { SendMessageAction } from "./send-message-action";
 
 export interface DealRow {
   adId: string;
@@ -89,9 +90,12 @@ export function DealCard({ d }: { d: DealRow }) {
         {d.isDemo ? (
           <span className="shrink-0 text-warning">Geen echte advertentie</span>
         ) : (
-          <a href={d.url} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-1 font-medium text-accent hover:underline">
-            Marktplaats <ArrowUpRight className="h-3.5 w-3.5" />
-          </a>
+          <span className="flex shrink-0 items-center gap-3">
+            <a href={d.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-accent hover:underline">
+              Marktplaats <ArrowUpRight className="h-3.5 w-3.5" />
+            </a>
+            <SendMessageAction adId={d.adId} url={d.url} isDemo={d.isDemo} />
+          </span>
         )}
       </div>
     </article>
