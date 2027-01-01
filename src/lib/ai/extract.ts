@@ -45,7 +45,7 @@ REGELS:
 - Neem een veld ALLEEN op als het expliciet uit tekst of foto blijkt. Verzin of raad nooit specificaties; laat onbekende velden weg.
 - visibleDamage alleen invullen als er foto's zijn meegegeven.`;
 
-function sanitizeAdText(s: string, max: number): string {
+export function sanitizeAdText(s: string, max: number): string {
   return s.replace(/<\/?\s*ad\s*>/gi, " ").replace(/\s+/g, " ").slice(0, max);
 }
 
