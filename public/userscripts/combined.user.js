@@ -13,40 +13,40 @@
 // ==/UserScript==
 
 /**
- * WAAROM ÉÉN SCRIPT MET TWEE @match-REGELS (niet twee losse scripts):
+ * WAAROM EEN SCRIPT MET TWEE @match-REGELS (niet twee losse scripts):
  * GM.setValue/GM.getValue in Tampermonkey/Violentmonkey/Userscripts (iOS) is
  * opgeslagen PER SCRIPT (een eigen sandboxed storage-namespace per
- * geïnstalleerd script), niet per domein en niet gedeeld tussen scripts.
- * Eén script dat op meerdere domeinen matcht, deelt wél zijn eigen opslag
- * tussen die domeinen — dat is de enige manier waarop dit werkt zonder een
- * eigen server/backend nodig te hebben. [BRON: officiële documentatie van
+ * geinstalleerd script), niet per domein en niet gedeeld tussen scripts.
+ * Een script dat op meerdere domeinen matcht, deelt wel zijn eigen opslag
+ * tussen die domeinen - dat is de enige manier waarop dit werkt zonder een
+ * eigen server/backend nodig te hebben. [BRON: officiele documentatie van
  * Violentmonkey (violentmonkey.github.io/api/gm/) en Tampermonkey; dit is
- * platformgedrag, niet iets wat per site kan verschillen — NIET apart
+ * platformgedrag, niet iets wat per site kan verschillen - NIET apart
  * live getest omdat het geen Marktplaats-specifiek gedrag is.]
  *
- * SLEUTEL: het Marktplaats-ADVERTENTIENUMMER (bijv. "m2483133120"), niet
+ * SLEUTEL: het Marktplaats-ADVERTENTIENUMMER (bijv. m2483133120), niet
  * het interne Apple Deal Hunter ad-id. Dat nummer staat zowel in de
- * advertentie-URL op Apple Deal Hunter (ad.url bevat "...-m2483133120...")
- * als in de Marktplaats-URL zelf — dus beide scripthelften kunnen het
+ * advertentie-URL op Apple Deal Hunter (ad.url bevat ...-m2483133120...)
+ * als in de Marktplaats-URL zelf - dus beide scripthelften kunnen het
  * onafhankelijk herleiden uit hun eigen pagina, zonder dat er iets van het
  * ene domein naar het andere hoeft te worden doorgegeven buiten de
  * GM-opslag om.
  *
- * NIET GEVERIFIEERD (zie README.md "Onzekerheden"):
+ * NIET GEVERIFIEERD (zie README.md, Onzekerheden):
  * - Of de exacte DOM-structuur van het Marktplaats-berichtenformulier
- *   (selectors hieronder) nog klopt na hun eigen wijzigingen — dit MOET
+ *   (selectors hieronder) nog klopt na hun eigen wijzigingen - dit MOET
  *   Twan zelf, ingelogd, op een echte advertentie testen. Ik kon dit zelf
  *   niet met een echt account testen: ik wilde geen Marktplaats-
  *   inloggegevens gebruiken in een geautomatiseerde sessie, want dat is
- *   precies het soort actie dat als "bot-gedrag" gezien kan worden en
+ *   precies het soort actie dat als bot-gedrag gezien kan worden en
  *   buiten de afgesproken grenzen valt (zie de veiligheidsvoorwaarden in
- *   de opdracht). Ik heb wél bevestigd dat de site zonder inloggen een
- *   inlogscherm toont in plaats van het berichtenvak — dus dit script kan
- *   pas vanaf dát punt verder getest worden, door Twan zelf.
- * - Of React (waarop Marktplaats' frontend draait) de onderstaande
- *   "native setter + input-event"-techniek accepteert. Dit is een
+ *   de opdracht). Ik heb wel bevestigd dat de site zonder inloggen een
+ *   inlogscherm toont in plaats van het berichtenvak - dus dit script kan
+ *   pas vanaf dat punt verder getest worden, door Twan zelf.
+ * - Of React (waarop Marktplaats frontend draait) de onderstaande
+ *   native-setter-plus-input-event-techniek accepteert. Dit is een
  *   algemeen bekende, in talloze andere React-apps werkende techniek
- *   (zie README.md voor bronnen) maar NIET live bevestigd op Marktplaats'
+ *   (zie README.md voor bronnen) maar NIET live bevestigd op Marktplaats
  *   eigen berichtenformulier, om dezelfde reden als hierboven.
  */
 (function () {
@@ -122,7 +122,7 @@
     }
 
     function findMessageTextarea() {
-      // NIET-GEVERIFIEERDE SELECTOR — placeholder, moet door Twan bevestigd/
+      // NIET-GEVERIFIEERDE SELECTOR - placeholder, moet door Twan bevestigd/
       // aangepast worden tegen de echte, ingelogde DOM. Val terug op "eerste
       // zichtbare textarea op de pagina" als brede, robuustere gok.
       return (
@@ -139,15 +139,15 @@
 
       // Wacht tot het berichtenformulier (na evt. klik op "Bericht") verschijnt.
       // Klikt bewust NIET zelf op "Bericht" in deze eerste, voorzichtige versie
-      // — Twan klikt dat zelf aan, zodat er geen enkele twijfel is dat dit
+      // - Twan klikt dat zelf aan, zodat er geen enkele twijfel is dat dit
       // script uit zichzelf een formulier opent. Zie README.md voor de
-      // afweging om dit later evt. wél te automatiseren.
+      // afweging om dit later evt. wel te automatiseren.
       const observer = new MutationObserver(() => {
         const textarea = findMessageTextarea();
         if (textarea && !textarea.value) {
           setReactControlledValue(textarea, text);
           observer.disconnect();
-          console.info("[dealhunter-bridge] Bericht ingevuld — NIET verstuurd. Controleer en verstuur zelf.");
+          console.info("[dealhunter-bridge] Bericht ingevuld - NIET verstuurd. Controleer en verstuur zelf.");
         }
       });
       observer.observe(document.body, { childList: true, subtree: true });
@@ -165,7 +165,7 @@
 
     tryAutofill();
     // Marktplaats' eigen flow gebruikt een URL-hash (#action=...) om het
-    // berichtvenster na een verplichte login opnieuw te openen — vang dat op.
+    // berichtvenster na een verplichte login opnieuw te openen - vang dat op.
     window.addEventListener("hashchange", tryAutofill);
   }
 })();
