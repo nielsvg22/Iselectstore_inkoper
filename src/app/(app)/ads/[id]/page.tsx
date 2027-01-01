@@ -13,6 +13,7 @@ import { PhotoAi } from "@/components/ad/photo-ai";
 import { getPhotoAnalysis } from "@/lib/ai/photos";
 import { BandBadge, RiskBadge, ScoreRing } from "@/components/deal/ui";
 import { MaxBid } from "@/components/deal/deal-card";
+import { SendMessageAction } from "@/components/deal/send-message-action";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -99,7 +100,10 @@ export default async function AdDetailPage({ params }: { params: Promise<{ id: s
         {ad.isDemo ? (
           <Button variant="outline" disabled className="shrink-0 self-start" title="Voorbeelddata heeft geen echte advertentie">Geen echte advertentie</Button>
         ) : (
-          <GoToAdButton adId={ad.id} url={ad.url} />
+          <div className="flex shrink-0 items-center gap-3 self-start">
+            <GoToAdButton adId={ad.id} url={ad.url} />
+            <SendMessageAction adId={ad.id} url={ad.url} isDemo={ad.isDemo} />
+          </div>
         )}
       </div>
 
