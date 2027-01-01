@@ -5,6 +5,7 @@ import { useToast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { api, ApiError } from "@/lib/client-api";
+import { stageMessageForBridge } from "@/lib/dealhunter-bridge";
 
 interface OutreachMessage {
   id: string;
@@ -46,12 +47,16 @@ export function SendMessageAction({ adId, url, isDemo }: { adId: string; url: st
   }
 
   async function copyAndOpen(text: string) {
+    // Kopiëren blijft altijd gebeuren, ongeacht of de experimentele
+    // invulbrug (userscript) geïnstalleerd is — dit is de gegarandeerde
+    // terugvaloptie (zie prototypes/marktplaats-userscript-bridge/README.md).
     try {
       await navigator.clipboard.writeText(text);
       toast("Bericht gekopieerd — plak het in de chat op Marktplaats");
     } catch {
       toast("Kopiëren mislukt — selecteer en kopieer de tekst handmatig", "err");
     }
+    await stageMessageForBridge(url, text);
     window.open(url, "_blank", "noopener,noreferrer");
   }
 

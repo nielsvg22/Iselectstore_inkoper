@@ -8,6 +8,7 @@ import { Dialog } from "@/components/ui/dialog";
 import { Field, Input } from "@/components/ui/form";
 import { api, ApiError } from "@/lib/client-api";
 import { eurosToCents } from "@/lib/format";
+import { stageMessageForBridge } from "@/lib/dealhunter-bridge";
 
 interface OutreachMessage {
   id: string;
@@ -70,6 +71,7 @@ export function AdActions({ adId, url, isDemo, userState, purchased, askingCents
     } catch {
       toast("Kopiëren mislukt — selecteer en kopieer de tekst handmatig", "err");
     }
+    await stageMessageForBridge(url, text);
     window.open(url, "_blank", "noopener,noreferrer");
   }
 
