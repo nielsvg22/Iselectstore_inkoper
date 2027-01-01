@@ -123,19 +123,52 @@
 
     function findMessageTextarea() {
       // NIET-GEVERIFIEERDE SELECTOR - placeholder, moet door Twan bevestigd/
-      // aangepast worden tegen de echte, ingelogde DOM. Val terug op "eerste
-      // zichtbare textarea op de pagina" als brede, robuustere gok.
+      // aangepast worden tegen de echte, ingelogde DOM. Zoekt zowel naar
+      // <textarea> als naar een los tekstveld <input type="text">, omdat
+      // Marktplaats' berichtenveld mogelijk een eenregelig invoerveld is
+      // in plaats van een meerregelige textarea.
+      const visible = (el) => el && el.offsetParent !== null;
       return (
         document.querySelector('[data-testid*="message"] textarea') ||
         document.querySelector('textarea[name*="message" i]') ||
-        Array.from(document.querySelectorAll("textarea")).find((t) => t.offsetParent !== null) ||
+        document.querySelector('[data-testid*="message"] input[type="text"]') ||
+        document.querySelector('input[name*="message" i]') ||
+        document.querySelector('[placeholder*="bericht" i]') ||
+        document.querySelector('[aria-label*="bericht" i]') ||
+        Array.from(document.querySelectorAll("textarea")).find(visible) ||
+        Array.from(document.querySelectorAll('input[type="text"], input:not([type])')).find(visible) ||
         null
       );
     }
 
+    // Tijdelijke, zichtbare statusmelding op de pagina zelf (geen devtools nodig
+    // om te zien of het script uberhaupt draait, een bericht vond, of het
+    // tekstveld kon vinden). Verwijder dit banner-mechanisme zodra alles
+    // bevestigd werkt.
+    function showBanner(msg, color) {
+      let el = document.getElementById("dealhunter-bridge-banner");
+      if (!el) {
+        el = document.createElement("div");
+        el.id = "dealhunter-bridge-banner";
+        el.style.cssText =
+          "position:fixed;top:0;left:0;right:0;z-index:2147483647;padding:8px 12px;" +
+          "font:13px/1.4 -apple-system,sans-serif;color:#fff;text-align:center;" +
+          "box-shadow:0 2px 6px rgba(0,0,0,.3)";
+        document.documentElement.appendChild(el);
+      }
+      el.style.background = color || "#1f3049";
+      el.textContent = "[dealhunter-bridge] " + msg;
+    }
+
+    showBanner("script actief op marktplaats.nl, advertentienummer: " + adNumber, "#1f3049");
+
     async function tryAutofill() {
       const text = await consumePendingMessage();
-      if (!text) return;
+      if (!text) {
+        showBanner("geen klaarstaand bericht gevonden voor " + adNumber, "#a33");
+        return;
+      }
+      showBanner("bericht gevonden, zoeken naar tekstveld...", "#1f3049");
 
       // Wacht tot het berichtenformulier (na evt. klik op "Bericht") verschijnt.
       // Klikt bewust NIET zelf op "Bericht" in deze eerste, voorzichtige versie
@@ -147,6 +180,7 @@
         if (textarea && !textarea.value) {
           setReactControlledValue(textarea, text);
           observer.disconnect();
+          showBanner("tekstveld gevonden en ingevuld - NIET verstuurd, controleer zelf", "#2a7");
           console.info("[dealhunter-bridge] Bericht ingevuld - NIET verstuurd. Controleer en verstuur zelf.");
         }
       });
@@ -157,10 +191,14 @@
       if (immediate && !immediate.value) {
         setReactControlledValue(immediate, text);
         observer.disconnect();
+        showBanner("tekstveld gevonden en ingevuld - NIET verstuurd, controleer zelf", "#2a7");
       }
 
       // Stop na 60s sowieso met zoeken, om niet oneindig te blijven draaien.
-      setTimeout(() => observer.disconnect(), 60000);
+      setTimeout(() => {
+        observer.disconnect();
+        showBanner("60s verstreken, geen tekstveld gevonden om in te vullen", "#a33");
+      }, 60000);
     }
 
     tryAutofill();
