@@ -45,7 +45,7 @@ REGELS:
 - Neem een veld ALLEEN op als het expliciet uit tekst of foto blijkt. Verzin of raad nooit specificaties; laat onbekende velden weg.
 - visibleDamage alleen invullen als er foto's zijn meegegeven.`;
 
-function sanitizeAdText(s: string, max: number): string {
+export function sanitizeAdText(s: string, max: number): string {
   return s.replace(/<\/?\s*ad\s*>/gi, " ").replace(/\s+/g, " ").slice(0, max);
 }
 
@@ -64,7 +64,7 @@ export async function aiBudgetAvailable(cfg: AppConfig, providerId: string): Pro
   return row.calls < cfg.ai.maxCallsPerDay && row.costMicros / 1_000_000 < cfg.ai.maxCostEurPerDay;
 }
 
-async function recordUsage(cfg: AppConfig, providerId: string, inTok: number, outTok: number) {
+export async function recordUsage(cfg: AppConfig, providerId: string, inTok: number, outTok: number) {
   const eur = (inTok / 1e6) * cfg.ai.inputPricePerMTokEur + (outTok / 1e6) * cfg.ai.outputPricePerMTokEur;
   const micros = Math.round(eur * 1_000_000);
   await prisma.aiUsage.upsert({
