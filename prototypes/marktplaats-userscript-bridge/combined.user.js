@@ -9,6 +9,7 @@
 // @grant        GM.setValue
 // @grant        GM.getValue
 // @grant        GM.deleteValue
+// @grant        unsafeWindow
 // @run-at       document-idle
 // ==/UserScript==
 
@@ -115,7 +116,15 @@
     // Openbare hook die send-message-action.tsx feature-detect't:
     //   if (window.__dealHunterBridge) { await window.__dealHunterBridge.stage(url, text); }
     //   window.open(url, ...); // blijft ALTIJD ook gebeuren, brug of niet
-    window.__dealHunterBridge = { stage, version: "0.1.0" };
+    //
+    // BELANGRIJK: dit MOET via unsafeWindow, niet via het gewone window-
+    // object. Userscripts draaien in een geisoleerde JS-context (eigen
+    // "world"), die een ander window-object heeft dan de React-pagina zelf.
+    // Zetten via het gewone window hier zou onzichtbaar blijven voor de
+    // pagina, ook al lijkt het script zelf prima te draaien (en de
+    // "brug actief"-banner hierboven correct te tonen).
+    const target = typeof unsafeWindow !== "undefined" ? unsafeWindow : window;
+    target.__dealHunterBridge = { stage, version: "0.1.0" };
     document.documentElement.setAttribute("data-dealhunter-bridge", "active");
     showBanner("brug actief op deze pagina (Apple Deal Hunter)", "#1f3049");
   }
