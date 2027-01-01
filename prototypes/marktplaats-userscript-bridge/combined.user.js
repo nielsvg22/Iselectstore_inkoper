@@ -73,13 +73,34 @@
     return m ? m[1].toLowerCase() : null;
   }
 
+  // Tijdelijke, zichtbare statusmelding op de pagina zelf (geen devtools nodig
+  // om te zien of het script uberhaupt draait). Gedeeld door beide helften.
+  // Verwijder dit banner-mechanisme zodra alles bevestigd werkt.
+  function showBanner(msg, color) {
+    let el = document.getElementById("dealhunter-bridge-banner");
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "dealhunter-bridge-banner";
+      el.style.cssText =
+        "position:fixed;top:0;left:0;right:0;z-index:2147483647;padding:8px 12px;" +
+        "font:13px/1.4 -apple-system,sans-serif;color:#fff;text-align:center;" +
+        "box-shadow:0 2px 6px rgba(0,0,0,.3)";
+      document.documentElement.appendChild(el);
+    }
+    el.style.background = color || "#1f3049";
+    el.textContent = "[dealhunter-bridge] " + msg;
+  }
+
   // ---------------------------------------------------------------------
   // HELFT A: draait op Apple Deal Hunter (zender)
   // ---------------------------------------------------------------------
   if (location.hostname.endsWith(".nip.io")) {
     async function stage(adUrlOrNumber, text) {
       const adNumber = extractAdNumber(adUrlOrNumber) || adUrlOrNumber;
-      if (!adNumber || !text) return false;
+      if (!adNumber || !text) {
+        showBanner("stage() kreeg geen geldig advertentienummer uit: " + adUrlOrNumber, "#a33");
+        return false;
+      }
       const store = await readStore();
       const now = Date.now();
       for (const key of Object.keys(store)) {
@@ -87,6 +108,7 @@
       }
       store[adNumber] = { text, createdAt: now };
       await writeStore(store);
+      showBanner("bericht klaargezet voor " + adNumber, "#2a7");
       return true;
     }
 
@@ -95,6 +117,7 @@
     //   window.open(url, ...); // blijft ALTIJD ook gebeuren, brug of niet
     window.__dealHunterBridge = { stage, version: "0.1.0" };
     document.documentElement.setAttribute("data-dealhunter-bridge", "active");
+    showBanner("brug actief op deze pagina (Apple Deal Hunter)", "#1f3049");
   }
 
   // ---------------------------------------------------------------------
@@ -139,25 +162,6 @@
         Array.from(document.querySelectorAll('input[type="text"], input:not([type])')).find(visible) ||
         null
       );
-    }
-
-    // Tijdelijke, zichtbare statusmelding op de pagina zelf (geen devtools nodig
-    // om te zien of het script uberhaupt draait, een bericht vond, of het
-    // tekstveld kon vinden). Verwijder dit banner-mechanisme zodra alles
-    // bevestigd werkt.
-    function showBanner(msg, color) {
-      let el = document.getElementById("dealhunter-bridge-banner");
-      if (!el) {
-        el = document.createElement("div");
-        el.id = "dealhunter-bridge-banner";
-        el.style.cssText =
-          "position:fixed;top:0;left:0;right:0;z-index:2147483647;padding:8px 12px;" +
-          "font:13px/1.4 -apple-system,sans-serif;color:#fff;text-align:center;" +
-          "box-shadow:0 2px 6px rgba(0,0,0,.3)";
-        document.documentElement.appendChild(el);
-      }
-      el.style.background = color || "#1f3049";
-      el.textContent = "[dealhunter-bridge] " + msg;
     }
 
     showBanner("script actief op marktplaats.nl, advertentienummer: " + adNumber, "#1f3049");
