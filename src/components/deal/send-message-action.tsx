@@ -56,7 +56,8 @@ export function SendMessageAction({ adId, url, isDemo }: { adId: string; url: st
     } catch {
       toast("Kopiëren mislukt — selecteer en kopieer de tekst handmatig", "err");
     }
-    await stageMessageForBridge(url, text);
+    const bridgeStatus = await stageMessageForBridge(url, text);
+    toast("[brug] " + bridgeStatus);
     window.open(url, "_blank", "noopener,noreferrer");
   }
 

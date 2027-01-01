@@ -71,7 +71,8 @@ export function AdActions({ adId, url, isDemo, userState, purchased, askingCents
     } catch {
       toast("Kopiëren mislukt — selecteer en kopieer de tekst handmatig", "err");
     }
-    await stageMessageForBridge(url, text);
+    const bridgeStatus = await stageMessageForBridge(url, text);
+    toast("[brug] " + bridgeStatus);
     window.open(url, "_blank", "noopener,noreferrer");
   }
 

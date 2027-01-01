@@ -17,12 +17,19 @@ declare global {
   }
 }
 
-/** Geeft het bericht door aan het userscript, indien geïnstalleerd. Faalt stil. */
-export async function stageMessageForBridge(url: string, text: string): Promise<void> {
+/**
+ * Geeft het bericht door aan het userscript, indien geïnstalleerd. Faalt
+ * nooit hard (de kopieer-en-open-flow moet altijd blijven werken), maar
+ * retourneert wel een leesbare status, puur voor tijdelijke diagnose in de
+ * UI (zie send-message-action.tsx / ad-actions.tsx).
+ */
+export async function stageMessageForBridge(url: string, text: string): Promise<string> {
+  if (!window.__dealHunterBridge) return "brug niet gevonden op window (userscript niet actief of isolated world)";
   try {
-    await window.__dealHunterBridge?.stage(url, text);
-  } catch {
-    // Geen hard falen: de kopieer-en-open-flow moet altijd blijven werken.
+    const ok = await window.__dealHunterBridge.stage(url, text);
+    return ok ? "brug gevonden, stage() gaf true terug" : "brug gevonden, stage() gaf false terug";
+  } catch (e) {
+    return "brug gevonden, maar stage() gooide een fout: " + (e instanceof Error ? e.message : String(e));
   }
 }
 
