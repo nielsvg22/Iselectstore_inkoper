@@ -1,8 +1,8 @@
 // ==UserScript==
-// @name         Apple Deal Hunter ↔ Marktplaats berichtbrug (PROTOTYPE)
+// @name         Apple Deal Hunter - Marktplaats bridge PROTOTYPE
 // @namespace    iselectstore.apple-deal-hunter
-// @version      0.1.0
-// @description  PROTOTYPE, niet voor productie zonder akkoord. Geeft een voorbereid bericht door van Apple Deal Hunter naar het Marktplaats-berichtenvak. Verstuurt NOOIT zelf iets — de gebruiker moet altijd zelf op "Versturen" klikken.
+// @version      0.1.1
+// @description  Prototype. Stages a message from Apple Deal Hunter and fills it into the Marktplaats message box. Never sends automatically, the user must always click Send themselves.
 // @match        https://deals-test.85.190.105.138.nip.io/*
 // @match        https://deals.85.190.105.138.nip.io/*
 // @match        https://www.marktplaats.nl/v/*
