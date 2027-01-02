@@ -19,6 +19,8 @@ import { timeAgo } from "@/lib/format";
 import type { AppConfig } from "@/lib/config/schema";
 
 type Secrets = Record<string, boolean>;
+const GROQ_BASE_URL = "https://api.groq.com/openai";
+const GROQ_DEFAULT_MODEL = "llama-3.3-70b-versatile";
 const ORIGINS: Array<[AppConfig["sources"]["allowed"][number], string]> = [
   ["SEARCH", "Zoeken op Marktplaats (zoekopdrachten)"],
   ["MANUAL_URL", "Advertentie-URL's"],
@@ -46,6 +48,10 @@ export function SettingsForm({
     setC((s) => ({ ...s, [k]: { ...(s[k] as object), ...patch } }));
   const euro = (cents: number) => String(cents / 100);
   const cents = (v: string) => Math.round(Number(v || 0) * 100);
+  const providerChoice =
+    c.ai.provider === "openai_compatible" && c.ai.baseUrl === GROQ_BASE_URL
+      ? "groq"
+      : c.ai.provider;
 
   async function save() {
     setBusy("save");
@@ -693,41 +699,59 @@ export function SettingsForm({
               <Field label="Provider" htmlFor="a-p">
                 <Select
                   id="a-p"
-                  value={c.ai.provider}
-                  onChange={(e) =>
-                    set("ai", {
-                      provider: e.target.value as AppConfig["ai"]["provider"],
-                    })
-                  }
+                  value={providerChoice}
+                  onChange={(e) => {
+                    const v = e.target.value;
+                    if (v === "groq") {
+                      set("ai", {
+                        provider: "openai_compatible",
+                        baseUrl: GROQ_BASE_URL,
+                        model: c.ai.model || GROQ_DEFAULT_MODEL,
+                      });
+                    } else {
+                      set("ai", { provider: v as AppConfig["ai"]["provider"] });
+                    }
+                  }}
                 >
                   <option value="none">Uit (alleen regels)</option>
                   <option value="anthropic">Anthropic (Claude)</option>
                   <option value="openai">OpenAI</option>
-                  <option value="openai_compatible">OpenAI-compatibel</option>
+                  <option value="groq">Groq</option>
+                  <option value="openai_compatible">
+                    Anders (OpenAI-compatibel)
+                  </option>
                 </Select>
               </Field>
               <Field
                 label="Model"
                 htmlFor="a-m"
-                hint="Leeg = standaardmodel van de provider."
+                hint={
+                  providerChoice === "groq"
+                    ? `Leeg = ${GROQ_DEFAULT_MODEL}.`
+                    : "Leeg = standaardmodel van de provider."
+                }
               >
                 <Input
                   id="a-m"
                   value={c.ai.model}
+                  placeholder={
+                    providerChoice === "groq" ? GROQ_DEFAULT_MODEL : undefined
+                  }
                   onChange={(e) => set("ai", { model: e.target.value })}
                 />
               </Field>
-              {c.ai.provider === "openai_compatible" && (
-                <Field label="Basis-URL" htmlFor="a-u">
-                  <Input
-                    id="a-u"
-                    type="url"
-                    value={c.ai.baseUrl}
-                    placeholder="https://…"
-                    onChange={(e) => set("ai", { baseUrl: e.target.value })}
-                  />
-                </Field>
-              )}
+              {c.ai.provider === "openai_compatible" &&
+                providerChoice !== "groq" && (
+                  <Field label="Basis-URL" htmlFor="a-u">
+                    <Input
+                      id="a-u"
+                      type="url"
+                      value={c.ai.baseUrl}
+                      placeholder="https://…"
+                      onChange={(e) => set("ai", { baseUrl: e.target.value })}
+                    />
+                  </Field>
+                )}
               <SecretField
                 k="ai.apiKey"
                 label="AI API Key"
