@@ -117,7 +117,7 @@ export function AdActions({ adId, url, isDemo, userState, purchased, askingCents
         </form>
       </Dialog>
       <Dialog open={msgOpen} onClose={() => setMsgOpen(false)} title="Stuur bericht">
-        <a className="block p-2 text-sm underline" href="/api/adh-bridge-v2" download>Download Safari-brug v0.2.2</a>
+        <a className="block p-2 text-sm underline" href="/api/adh-bridge-v2" download>Download Safari-brug v0.3.0</a>
         <p className="text-xs text-muted">Op je telefoon opent Marktplaats in dit tabblad. Ga terug om hier verder te gaan.</p>
         <div className="space-y-3">
           <p className="text-sm text-muted">

@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         Apple Deal Hunter - Marktplaats bridge PROTOTYPE
 // @namespace    iselectstore.apple-deal-hunter
-// @version      0.2.2
-// @description  Prototype. Stages a message from Apple Deal Hunter and fills it into the Marktplaats message box. Never sends automatically, the user must always click Send themselves.
+// @version      0.3.0
+// @description  Manual drafts plus explicit single-seller send test on deals-test.
 // @match        https://deals-test.85.190.105.138.nip.io/*
 // @match        https://www.marktplaats.nl/v/*
 // @grant        GM.setValue
@@ -54,6 +54,7 @@
   "use strict";
 
   if (window !== window.top) return;
+  const TEST_TEXT = "Hoi,\n\nDit is een testbericht van Deal Hunter. Je hoeft niet te reageren.\n\nGroet!";
   const STORE_KEY = "dealhunter:pending-messages"; // { [adNumber]: { text, createdAt } }
   const MAX_AGE_MS = 10 * 60 * 1000;
 
@@ -90,13 +91,41 @@
       document.documentElement.appendChild(el);
     }
     el.style.background = color || "#1f3049";
-    el.textContent = "[Brug 0.2.2] " + msg;
+    el.textContent = "[Brug 0.3.0] " + msg;
   }
 
   // ---------------------------------------------------------------------
   // HELFT A: draait op Apple Deal Hunter (zender)
   // ---------------------------------------------------------------------
   if (location.hostname.endsWith(".nip.io")) {
+    const test = document.createElement("button");
+    test.textContent = "Testbericht 26607609";
+    test.style.cssText = "position:fixed;bottom:12px;right:12px;z-index:2147483647;background:#075;color:white;padding:10px;border-radius:12px";
+    document.body.append(test);
+    test.onclick = async e => {
+      if (!e.isTrusted || test.disabled) return;
+      const raw = prompt("Plak de Marktplaats-link van verkoper 26607609");
+      if (!raw) return;
+      try {
+        const url = new URL(raw.trim());
+        const ad = extractAdNumber(url.pathname);
+        if (!ad || !((url.origin === "https://link.marktplaats.nl" && url.pathname === "/" + ad) ||
+            (url.origin === "https://www.marktplaats.nl" && url.pathname.startsWith("/v/"))))
+          return showBanner("Gebruik een directe advertentielink of link.marktplaats.nl", "#a33");
+        if (!confirm("Een echt bericht automatisch versturen naar 26607609 voor " + ad + "?\n\n" + TEST_TEXT)) return;
+        test.disabled = true;
+        const key = "adh-test:" + ad;
+        const old = await GM.getValue(key, "");
+        if (old === "used" || (old && Date.now() - JSON.parse(old).created < 60000)) return showBanner("Test al gestart of gebruikt.", "#a33");
+        const nonce = crypto.randomUUID();
+        const value = JSON.stringify({nonce, created: Date.now()});
+        await GM.setValue(key, value);
+        if (await GM.getValue(key) !== value) throw Error();
+        location.assign(url.origin + url.pathname + "#adh-test=" + nonce);
+      } catch {
+        showBanner("Link of testopslag ongeldig.", "#a33");
+      } finally { test.disabled = false; }
+    };
     async function stage(adUrlOrNumber, text) {
       const adNumber = extractAdNumber(new URL(adUrlOrNumber).pathname);
       if (!adNumber || !text) {
@@ -175,8 +204,27 @@
       return false;
     }
 
+    function verified() {
+      const configs = Array.from(document.scripts).map(s => s.textContent.trim())
+        .filter(t => t.includes("window." + "__CONFIG__ = {"));
+      if (configs.length !== 1) return false;
+      const raw = configs[0].split("window." + "__CONFIG__ = ");
+      if (raw.length !== 2) return false;
+      const listing = JSON.parse(raw[1].replace(/;$/, "")).listing;
+      return listing.itemId === adNumber && listing.seller.id === 26607609 &&
+        /^\/u\/[^/]+\/26607609\/$/.test(listing.seller.sellerProfileUrl);
+    }
+
     async function fill() {
-      const entry = (await readStore())[adNumber];
+      const key = "adh-test:" + adNumber;
+      const record = await GM.getValue(key, "");
+      const trial = record && record !== "used" ? JSON.parse(record) : null;
+      const testing = !!trial && location.hash === "#adh-test=" + trial.nonce;
+      const href = location.href;
+      const safe = () => testing && location.href === href && !document.hidden &&
+        Date.now() >= trial.created && Date.now() - trial.created < 60000 && verified();
+      if (testing && !safe()) return showBanner("Test geblokkeerd. Controleer verkoper en starttijd.", "#a33");
+      const entry = testing ? {text: TEST_TEXT, createdAt: trial.created, autoOpen:true} : (await readStore())[adNumber];
       if (!entry || !entry.text || !Number.isFinite(entry.createdAt) ||
           Date.now() - entry.createdAt > MAX_AGE_MS) return showBanner("Geen actueel bericht voor " + adNumber);
       showBanner("Bericht klaar voor " + adNumber);
@@ -207,6 +255,10 @@
             const button = opener();
             if (button) {
               attempted = true;
+              if (testing) {
+                if (safe()) button.click();
+                continue;
+              }
               const store = await readStore();
               const pending = store[adNumber];
               if (!pending || !pending.autoOpen || pending.createdAt !== entry.createdAt) continue;
@@ -223,17 +275,46 @@
         const el = list[0];
         const initial = el.value;
         await sleep(300);
-        const current = (await readStore())[adNumber];
+        const current = testing ? entry : (await readStore())[adNumber];
         if (!sameAd() || !current || current.createdAt !== entry.createdAt ||
             current.text !== entry.text || Date.now() >= end) return;
         const check = fields();
         if (check.length !== 1 || check[0] !== el || el.value !== initial) continue;
         const standard = /^Beste [^,\r\n]+,\s*\n\s*Ik heb een vraag over '[^\r\n]+'\.\s*\n\s*Met vriendelijke groet,\s*\n[^\r\n]+$/.test(initial.trim());
         if (edited.has(el) || (initial.trim() && !standard)) return showBanner("Eigen of onbekende tekst behouden. Plak indien nodig.");
+        if (testing && !safe()) return showBanner("Test geblokkeerd.", "#a33");
         setReactControlledValue(el, entry.text);
         await sleep(500);
         if (!sameAd() || !el.isConnected || el.value !== entry.text)
           return showBanner("Invullen niet bevestigd. Controleer het veld.", "#a33");
+        if (testing) {
+          const stop = () => showBanner("Test gestopt. Geen automatische herhaling.", "#a33");
+          if (!navigator.locks || !attempted) return stop();
+          return navigator.locks.request(key, async () => {
+            const ready = () => {
+              if (!safe() || edited.has(el) || !el.isConnected || fields().length !== 1 ||
+                  !isMessageField(el) || el.value !== TEST_TEXT) return null;
+              const buttons = Array.from(document.querySelectorAll("button")).filter(b =>
+                visible(b) && b.innerText.trim().toLowerCase() === "stuur bericht");
+              const b = buttons[0];
+              if (buttons.length !== 1 || b.matches(":disabled,[aria-disabled=true],[formaction],[form]")) return null;
+              for (let box = el.parentElement; box && box !== document.body; box = box.parentElement) {
+                if (!box.contains(b)) continue;
+                if (box.querySelectorAll("textarea").length !== 1 ||
+                    Array.from(box.querySelectorAll("input")).some(i => i.type !== "hidden" && i.value) ||
+                    !Array.from(box.querySelectorAll("button")).some(c => visible(c) && c.innerText.trim() === "Annuleren")) return null;
+                return b;
+              }
+            };
+            if (await GM.getValue(key) !== record || !ready()) return stop();
+            await GM.setValue(key, "used");
+            if (await GM.getValue(key) !== "used") return stop();
+            const button = ready();
+            if (!button) return stop();
+            button.click();
+            showBanner("Test: verzendknop ingedrukt. Controleer ontvangst.", "#287");
+          });
+        }
         const store = await readStore();
         if (store[adNumber]?.createdAt === entry.createdAt && store[adNumber].text === entry.text) {
           delete store[adNumber];
