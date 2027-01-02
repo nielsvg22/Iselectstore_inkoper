@@ -56,7 +56,7 @@ export function SendMessageAction({ adId, url, isDemo }: { adId: string; url: st
         <MessageSquareText className="h-3.5 w-3.5" />Stuur bericht
       </button>
       <Dialog open={open} onClose={() => setOpen(false)} title="Stuur bericht">
-        <a className="block p-2 text-sm underline" href="/api/adh-bridge-v2" download>Download Safari-brug v0.2.1</a>
+        <a className="block p-2 text-sm underline" href="/api/adh-bridge-v2" download>Download Safari-brug v0.2.2</a>
         <p className="text-xs text-muted">Op je telefoon opent Marktplaats in dit tabblad. Ga terug om hier verder te gaan.</p>
         <div className="space-y-3">
           <p className="text-sm text-muted">

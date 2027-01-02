@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Apple Deal Hunter - Marktplaats bridge PROTOTYPE
 // @namespace    iselectstore.apple-deal-hunter
-// @version      0.2.1
+// @version      0.2.2
 // @description  Prototype. Stages a message from Apple Deal Hunter and fills it into the Marktplaats message box. Never sends automatically, the user must always click Send themselves.
 // @match        https://deals-test.85.190.105.138.nip.io/*
 // @match        https://www.marktplaats.nl/v/*
@@ -90,7 +90,7 @@
       document.documentElement.appendChild(el);
     }
     el.style.background = color || "#1f3049";
-    el.textContent = "[Brug 0.2.1] " + msg;
+    el.textContent = "[Brug 0.2.2] " + msg;
   }
 
   // ---------------------------------------------------------------------
@@ -108,7 +108,7 @@
       for (const key of Object.keys(store)) {
         if (!store[key] || now - store[key].createdAt > MAX_AGE_MS) delete store[key];
       }
-      store[adNumber] = { text, createdAt: now };
+      store[adNumber] = { text, createdAt: now, autoOpen: true };
       await writeStore(store);
       showBanner("bericht klaargezet voor " + adNumber, "#2a7");
       return true;
@@ -179,7 +179,21 @@
       const entry = (await readStore())[adNumber];
       if (!entry || !entry.text || !Number.isFinite(entry.createdAt) ||
           Date.now() - entry.createdAt > MAX_AGE_MS) return showBanner("Geen actueel bericht voor " + adNumber);
-      showBanner("Bericht klaar. Tik op Bericht voor " + adNumber);
+      showBanner("Bericht klaar voor " + adNumber);
+      const visible = el => el.getClientRects().length && getComputedStyle(el).visibility === "visible" && getComputedStyle(el).opacity !== "0";
+      const opener = () => {
+        if (document.hidden || document.querySelectorAll("dialog[open]").length ||
+            Array.from(document.querySelectorAll('[role="dialog"],[aria-modal="true"],textarea')).some(visible)) return null;
+        const buttons = Array.from(document.querySelectorAll("button")).filter(b =>
+          visible(b) && !b.form && !b.matches(":disabled") &&
+          !b.closest('form,[inert],[hidden],[aria-hidden="true"],[aria-disabled="true"]') &&
+          !b.matches('[type="submit" i],[type="reset" i],[form],[formaction]') &&
+          b.innerText.trim().toLowerCase() === "bericht" &&
+          (!b.getAttribute("aria-label") || b.getAttribute("aria-label").trim().toLowerCase() === "bericht"));
+        return buttons.length === 1 ? buttons[0] : null;
+      };
+      let attempted = false;
+      const start = Date.now();
       const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
       const end = Math.min(Date.now() + 120000, entry.createdAt + MAX_AGE_MS);
       const sameAd = () => extractAdNumber(location.pathname) === adNumber;
@@ -187,7 +201,25 @@
       while (sameAd() && Date.now() < end) {
         await sleep(250);
         const list = fields();
-        if (list.length !== 1) continue;
+        if (list.length !== 1) {
+          if (!attempted && sameAd() && entry.autoOpen && Date.now() >= entry.createdAt &&
+              Date.now() - entry.createdAt < 30000 && Date.now() - start < 6000) {
+            const button = opener();
+            if (button) {
+              attempted = true;
+              const store = await readStore();
+              const pending = store[adNumber];
+              if (!pending || !pending.autoOpen || pending.createdAt !== entry.createdAt) continue;
+              pending.autoOpen = false;
+              await writeStore(store);
+              if (sameAd() && opener() === button) button.click();
+            }
+          }
+          if (Date.now() - start > 3000 && Date.now() - start < 3500)
+            showBanner("Nog geen berichtveld. Tik zo nodig zelf op Bericht.");
+          continue;
+        }
+        attempted = true;
         const el = list[0];
         const initial = el.value;
         await sleep(300);
