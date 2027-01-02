@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Apple Deal Hunter - Marktplaats bridge PROTOTYPE
 // @namespace    iselectstore.apple-deal-hunter
-// @version      0.2.0
+// @version      0.2.1
 // @description  Prototype. Stages a message from Apple Deal Hunter and fills it into the Marktplaats message box. Never sends automatically, the user must always click Send themselves.
 // @match        https://deals-test.85.190.105.138.nip.io/*
 // @match        https://www.marktplaats.nl/v/*
@@ -90,7 +90,7 @@
       document.documentElement.appendChild(el);
     }
     el.style.background = color || "#1f3049";
-    el.textContent = "[dealhunter-bridge] " + msg;
+    el.textContent = "[Brug 0.2.1] " + msg;
   }
 
   // ---------------------------------------------------------------------
@@ -150,16 +150,6 @@
     const adNumber = extractAdNumber(location.pathname);
     if (!adNumber) return; // geen advertentiepagina
 
-    async function consumePendingMessage() {
-      const store = await readStore();
-      const entry = store[adNumber];
-      if (!entry) return null;
-      delete store[adNumber]; // eenmalig gebruik: voorkomt dat een oud bericht
-      await writeStore(store); // per ongeluk bij een andere/volgende advertentie terechtkomt
-      if (!Number.isFinite(entry.createdAt) || Date.now() - entry.createdAt > MAX_AGE_MS) return null;
-      return entry.text;
-    }
-
     function setReactControlledValue(el, text) {
       const proto = el.tagName === "TEXTAREA" ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
       const setter = Object.getOwnPropertyDescriptor(proto, "value").set;
@@ -168,29 +158,59 @@
       el.dispatchEvent(new Event("change", { bubbles: true }));
     }
 
-    async function fill() {
-      const text = await consumePendingMessage();
-      if (!text) return showBanner("Geen bericht voor " + adNumber, "#a33");
-      showBanner("Bericht klaar. Tik op Bericht voor " + adNumber);
-      const timer = setInterval(() => {
-        if (extractAdNumber(location.pathname) !== adNumber) return clearInterval(timer);
-        const fields = Array.from(document.querySelectorAll('textarea,input[type="text"]')).filter(el =>
-          el.getClientRects().length && !el.disabled && !el.readOnly &&
-          (el.closest('[data-testid*="message" i]') ||
-          /bericht|message/i.test([el.name,el.placeholder,el.getAttribute("aria-label")].join(" "))));
-        if (fields.length !== 1) return;
-        clearInterval(timer);
-        clearTimeout(deadline);
-        const el = fields[0];
-        if (el.value) return showBanner("Bestaande tekst behouden");
-        setReactControlledValue(el, text);
-        showBanner("Ingevuld voor " + adNumber + " - controleer zelf, niet verstuurd", "#287");
-      }, 250);
-      const deadline = setTimeout(() => {
-        clearInterval(timer);
-        showBanner("Geen uniek berichtveld gevonden. Plak handmatig.", "#a33");
-      }, 60000);
+    const edited = new WeakSet();
+    document.addEventListener("input", e => {
+      if (e.isTrusted && e.target instanceof HTMLTextAreaElement) edited.add(e.target);
+    }, true);
+
+    function isMessageField(el) {
+      if (!el.getClientRects().length || el.disabled || el.readOnly) return false;
+      for (let box = el.parentElement; box && box !== document.body; box = box.parentElement) {
+        const labels = Array.from(box.querySelectorAll('button,[role="button"],input[type="submit"]'))
+          .filter(b => b.getClientRects().length)
+          .map(b => (b.textContent || b.value || b.getAttribute("aria-label") || "").trim().toLowerCase());
+        if (labels.includes("stuur bericht") && labels.includes("annuleren") &&
+            box.querySelectorAll("textarea").length === 1) return true;
+      }
+      return false;
     }
-    fill().catch(() => showBanner("Opslag lezen mislukt", "#a33"));
+
+    async function fill() {
+      const entry = (await readStore())[adNumber];
+      if (!entry || !entry.text || !Number.isFinite(entry.createdAt) ||
+          Date.now() - entry.createdAt > MAX_AGE_MS) return showBanner("Geen actueel bericht voor " + adNumber);
+      showBanner("Bericht klaar. Tik op Bericht voor " + adNumber);
+      const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+      const end = Math.min(Date.now() + 120000, entry.createdAt + MAX_AGE_MS);
+      const sameAd = () => extractAdNumber(location.pathname) === adNumber;
+      const fields = () => Array.from(document.querySelectorAll("textarea")).filter(isMessageField);
+      while (sameAd() && Date.now() < end) {
+        await sleep(250);
+        const list = fields();
+        if (list.length !== 1) continue;
+        const el = list[0];
+        const initial = el.value;
+        await sleep(300);
+        const current = (await readStore())[adNumber];
+        if (!sameAd() || !current || current.createdAt !== entry.createdAt ||
+            current.text !== entry.text || Date.now() >= end) return;
+        const check = fields();
+        if (check.length !== 1 || check[0] !== el || el.value !== initial) continue;
+        const standard = /^Beste [^,\r\n]+,\s*\n\s*Ik heb een vraag over '[^\r\n]+'\.\s*\n\s*Met vriendelijke groet,\s*\n[^\r\n]+$/.test(initial.trim());
+        if (edited.has(el) || (initial.trim() && !standard)) return showBanner("Eigen of onbekende tekst behouden. Plak indien nodig.");
+        setReactControlledValue(el, entry.text);
+        await sleep(500);
+        if (!sameAd() || !el.isConnected || el.value !== entry.text)
+          return showBanner("Invullen niet bevestigd. Controleer het veld.", "#a33");
+        const store = await readStore();
+        if (store[adNumber]?.createdAt === entry.createdAt && store[adNumber].text === entry.text) {
+          delete store[adNumber];
+          await writeStore(store);
+        }
+        return showBanner("Ingevuld voor " + adNumber + " - controleer zelf, niet verstuurd", "#287");
+      }
+      showBanner("Geen uniek berichtvenster gevonden. Plak handmatig.");
+    }
+    fill().catch(() => showBanner("Fout bij lezen of invullen. Controleer het veld.", "#a33"));
   }
 })();
