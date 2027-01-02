@@ -59,8 +59,9 @@ async function main() {
   const clear = () => fs.rmSync(dir+'armed',{force:true});
   clear();
   for (const file of ["login-request","login.sock","browser/SingletonLock","browser/SingletonCookie","browser/SingletonSocket"]) fs.rmSync(dir+file,{force:true});
+  const fresh = fs.existsSync(dir+"reset") || !fs.existsSync(dir+"browser");
   if(fs.existsSync(dir+"reset")) {
-    fs.rmSync(dir+"browser",{recursive:true,force:true});
+    fs.rmSync(dir+"browser",{recursive:true,force:true,maxRetries:4,retryDelay:150});
     fs.rmSync(dir+"reset");
   }
   const ctx = await chromium.launchPersistentContext(dir+'browser',{
@@ -69,7 +70,7 @@ async function main() {
   });
   const page = ctx.pages()[0] || await ctx.newPage();
   page.setDefaultTimeout(18000);
-  ctx.on('close',()=>process.exit(1));
+  ctx.on('close',()=>process.exit(fs.existsSync(dir+'reset') ? 42 : 1));
   // No traffic until the operator explicitly opens login or starts a test.
   const status = text => {
     fs.writeFileSync(dir+'status',new Date().toISOString()+' '+text+'\n');
@@ -77,7 +78,7 @@ async function main() {
   };
   status('Uit. Log in en start de test.');
   let active, seen, left;
-  require("./mobile.cjs")({page,ctx,profile,clear,status,busy:()=>!!active});
+  require("./mobile.cjs")({page,ctx,profile,clear,status,fresh,busy:()=>!!active});
   for (;;) {
     await sleep(1000);
     if (fs.existsSync(dir+'login-request')) {
@@ -134,4 +135,4 @@ async function main() {
   }
 }
 module.exports = {parse,submit,prepare};
-if (require.main === module) main().catch(()=>process.exit(1));
+if (require.main === module) main().catch(e=>{console.error("Browser startup failed",e.code || e.name);process.exit(1)});

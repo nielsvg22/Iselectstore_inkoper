@@ -7,8 +7,8 @@ const socket = "/bridge/control.sock";
 const relay = "/bridge/login.sock";
 const remove = path => fs.rmSync(path, {force:true});
 
-module.exports = function mobile({page,ctx,profile,clear,status,busy}) {
-  let lease, expires, child, resetting = false, checking, state = "unknown", locked = false;
+module.exports = function mobile({page,ctx,profile,clear,status,fresh,busy}) {
+  let lease, expires, child, resetting = false, checking, state = fresh ? "out" : "unknown", locked = false;
   function end() {
     lease = null;
     clearTimeout(expires);
@@ -19,6 +19,8 @@ module.exports = function mobile({page,ctx,profile,clear,status,busy}) {
     remove(relay);
   }
   async function check() {
+    if (fresh && !fs.existsSync(dir+"login.sock")) return;
+    fresh = false;
     if (!checking) checking = (async()=>{
       let r;
       try {
@@ -44,15 +46,16 @@ module.exports = function mobile({page,ctx,profile,clear,status,busy}) {
       clear(); end(); resetting = true;
       fs.writeFileSync(dir+"reset","1");
       setTimeout(async()=>{
-        setTimeout(()=>process.exit(0),5000);
+        setTimeout(()=>process.exit(42),5000);
         await ctx.close().catch(()=>{});
-        process.exit(0);
-      },300);
+        process.exit(42);
+      },80);
       return {state:"resetting"};
     } else if(action === "open") {
       if(lease || busy() || fs.existsSync(dir+"armed") || fs.existsSync(dir+"login.sock")) throw Error();
       await check();
       if(state !== "out") return {state};
+      fresh = false;
       await page.goto("https://www.marktplaats.nl/identity/v2/login",{waitUntil:"domcontentloaded"});
       if(new URL(page.url()).origin !== "https://www.marktplaats.nl") throw Error();
       lease = owner;

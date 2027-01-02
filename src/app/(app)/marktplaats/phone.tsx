@@ -24,7 +24,7 @@ export default function Phone() {
       if(action==="open" && next.open) location.assign(browser);
       if(action==="finish" && next.state!=="in") warn("Inloggen is nog niet bevestigd. Open het venster opnieuw of controleer je sessie.");
     } catch {
-      warn("Geen bevestiging van de testserver. Controleer de status opnieuw.");
+      if(action!=="status") warn("Geen bevestiging van de testserver. Controleer de status opnieuw.");
     } finally {pending.current=false;working("")}
   },[]);
   useEffect(()=>{
@@ -37,8 +37,17 @@ export default function Phone() {
   },[call]);
   useEffect(()=>{
     if(s.state!=="resetting") return;
-    const id=setTimeout(()=>void call("check"),7000);
-    return ()=>clearTimeout(id);
+    let attempts=0;
+    const id=setInterval(()=>{
+      if(++attempts>15) {
+        clearInterval(id);
+        set({state:"unknown"});
+        warn("De browser is nog niet bereikbaar. Tik op Sessie controleren.");
+        return;
+      }
+      void call("status");
+    },1200);
+    return ()=>clearInterval(id);
   },[s.state,call]);
   const logged=s.state==="in";
   return <section className="mx-auto mt-6 max-w-lg space-y-5">
