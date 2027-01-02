@@ -65,13 +65,14 @@ export function AdActions({ adId, url, isDemo, userState, purchased, askingCents
   }
 
   async function copyAndOpen(text: string) {
+    const staging = stageMessageForBridge(url, text);
     try {
       await navigator.clipboard.writeText(text);
       toast("Bericht gekopieerd — plak het in de chat op Marktplaats");
     } catch {
       toast("Kopiëren mislukt — selecteer en kopieer de tekst handmatig", "err");
     }
-    const bridgeStatus = await stageMessageForBridge(url, text);
+    const bridgeStatus = await staging;
     toast("[brug] " + bridgeStatus);
     window.open(url, "_blank", "noopener,noreferrer");
   }
@@ -125,6 +126,7 @@ export function AdActions({ adId, url, isDemo, userState, purchased, askingCents
         </form>
       </Dialog>
       <Dialog open={msgOpen} onClose={() => setMsgOpen(false)} title="Stuur bericht">
+        <a className="block p-2 text-sm underline" href="/api/adh-bridge-v2" download>Download Safari-brug v0.2.0</a>
         <div className="space-y-3">
           <p className="text-sm text-muted">
             Kies een conceptbericht, kopieer het en plak het zelf in de Marktplaats-chat. Er wordt nooit automatisch iets verstuurd.

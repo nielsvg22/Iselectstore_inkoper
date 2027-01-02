@@ -47,6 +47,7 @@ export function SendMessageAction({ adId, url, isDemo }: { adId: string; url: st
   }
 
   async function copyAndOpen(text: string) {
+    const staging = stageMessageForBridge(url, text);
     // Kopiëren blijft altijd gebeuren, ongeacht of de experimentele
     // invulbrug (userscript) geïnstalleerd is — dit is de gegarandeerde
     // terugvaloptie (zie prototypes/marktplaats-userscript-bridge/README.md).
@@ -56,7 +57,7 @@ export function SendMessageAction({ adId, url, isDemo }: { adId: string; url: st
     } catch {
       toast("Kopiëren mislukt — selecteer en kopieer de tekst handmatig", "err");
     }
-    const bridgeStatus = await stageMessageForBridge(url, text);
+    const bridgeStatus = await staging;
     toast("[brug] " + bridgeStatus);
     window.open(url, "_blank", "noopener,noreferrer");
   }
@@ -67,6 +68,7 @@ export function SendMessageAction({ adId, url, isDemo }: { adId: string; url: st
         <MessageSquareText className="h-3.5 w-3.5" />Stuur bericht
       </button>
       <Dialog open={open} onClose={() => setOpen(false)} title="Stuur bericht">
+        <a className="block p-2 text-sm underline" href="/api/adh-bridge-v2" download>Download Safari-brug v0.2.0</a>
         <div className="space-y-3">
           <p className="text-sm text-muted">
             Kies een conceptbericht, kopieer het en plak het zelf in de Marktplaats-chat. Er wordt nooit automatisch iets verstuurd.

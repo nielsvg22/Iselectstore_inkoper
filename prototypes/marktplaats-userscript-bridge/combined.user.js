@@ -1,15 +1,15 @@
 // ==UserScript==
 // @name         Apple Deal Hunter - Marktplaats bridge PROTOTYPE
 // @namespace    iselectstore.apple-deal-hunter
-// @version      0.1.1
+// @version      0.2.0
 // @description  Prototype. Stages a message from Apple Deal Hunter and fills it into the Marktplaats message box. Never sends automatically, the user must always click Send themselves.
 // @match        https://deals-test.85.190.105.138.nip.io/*
-// @match        https://deals.85.190.105.138.nip.io/*
 // @match        https://www.marktplaats.nl/v/*
 // @grant        GM.setValue
 // @grant        GM.getValue
 // @grant        GM.deleteValue
-// @grant        unsafeWindow
+// @inject-into  content
+// @noframes
 // @run-at       document-idle
 // ==/UserScript==
 
@@ -53,6 +53,7 @@
 (function () {
   "use strict";
 
+  if (window !== window.top) return;
   const STORE_KEY = "dealhunter:pending-messages"; // { [adNumber]: { text, createdAt } }
   const MAX_AGE_MS = 10 * 60 * 1000;
 
@@ -97,7 +98,7 @@
   // ---------------------------------------------------------------------
   if (location.hostname.endsWith(".nip.io")) {
     async function stage(adUrlOrNumber, text) {
-      const adNumber = extractAdNumber(adUrlOrNumber) || adUrlOrNumber;
+      const adNumber = extractAdNumber(new URL(adUrlOrNumber).pathname);
       if (!adNumber || !text) {
         showBanner("stage() kreeg geen geldig advertentienummer uit: " + adUrlOrNumber, "#a33");
         return false;
@@ -113,20 +114,33 @@
       return true;
     }
 
-    // Openbare hook die send-message-action.tsx feature-detect't:
-    //   if (window.__dealHunterBridge) { await window.__dealHunterBridge.stage(url, text); }
-    //   window.open(url, ...); // blijft ALTIJD ook gebeuren, brug of niet
-    //
-    // BELANGRIJK: dit MOET via unsafeWindow, niet via het gewone window-
-    // object. Userscripts draaien in een geisoleerde JS-context (eigen
-    // "world"), die een ander window-object heeft dan de React-pagina zelf.
-    // Zetten via het gewone window hier zou onzichtbaar blijven voor de
-    // pagina, ook al lijkt het script zelf prima te draaien (en de
-    // "brug actief"-banner hierboven correct te tonen).
-    const target = typeof unsafeWindow !== "undefined" ? unsafeWindow : window;
-    target.__dealHunterBridge = { stage, version: "0.1.0" };
-    document.documentElement.setAttribute("data-dealhunter-bridge", "active");
-    showBanner("brug actief op deze pagina (Apple Deal Hunter)", "#1f3049");
+    document.addEventListener("adh:stage:v2", async (event) => {
+      let id;
+      const reply = (status) => document.dispatchEvent(new CustomEvent("adh:ack:v2", {
+        detail: JSON.stringify({ id, status })
+      }));
+      try {
+        const data = JSON.parse(event.detail);
+        id = data.id;
+        if (typeof id !== "string" || !/^[a-f0-9-]{36}$/.test(id)) return;
+        showBanner("v2: aanvraag ontvangen");
+        const url = new URL(data.url);
+        if (url.origin !== "https://www.marktplaats.nl" || !url.pathname.startsWith("/v/") ||
+            typeof data.text !== "string" || !data.text.trim() || data.text.length > 10000) {
+          return reply("ongeldige invoer");
+        }
+        const ad = extractAdNumber(url.pathname);
+        if (!ad || !await stage(url.href, data.text)) return reply("ongeldig nummer");
+        const entry = (await readStore())[ad];
+        if (!entry || entry.text !== data.text) throw Error();
+        reply("opslag bevestigd " + ad);
+      } catch {
+        showBanner("v2: opslag mislukt", "#a33");
+        if (id) reply("opslag mislukt");
+      }
+    });
+    document.documentElement.setAttribute("data-dealhunter-bridge", "v2");
+    showBanner("v2 brug actief op deze pagina (Apple Deal Hunter)", "#1f3049");
   }
 
   // ---------------------------------------------------------------------
@@ -142,6 +156,7 @@
       if (!entry) return null;
       delete store[adNumber]; // eenmalig gebruik: voorkomt dat een oud bericht
       await writeStore(store); // per ongeluk bij een andere/volgende advertentie terechtkomt
+      if (!Number.isFinite(entry.createdAt) || Date.now() - entry.createdAt > MAX_AGE_MS) return null;
       return entry.text;
     }
 
@@ -153,70 +168,29 @@
       el.dispatchEvent(new Event("change", { bubbles: true }));
     }
 
-    function findMessageTextarea() {
-      // NIET-GEVERIFIEERDE SELECTOR - placeholder, moet door Twan bevestigd/
-      // aangepast worden tegen de echte, ingelogde DOM. Zoekt zowel naar
-      // <textarea> als naar een los tekstveld <input type="text">, omdat
-      // Marktplaats' berichtenveld mogelijk een eenregelig invoerveld is
-      // in plaats van een meerregelige textarea.
-      const visible = (el) => el && el.offsetParent !== null;
-      return (
-        document.querySelector('[data-testid*="message"] textarea') ||
-        document.querySelector('textarea[name*="message" i]') ||
-        document.querySelector('[data-testid*="message"] input[type="text"]') ||
-        document.querySelector('input[name*="message" i]') ||
-        document.querySelector('[placeholder*="bericht" i]') ||
-        document.querySelector('[aria-label*="bericht" i]') ||
-        Array.from(document.querySelectorAll("textarea")).find(visible) ||
-        Array.from(document.querySelectorAll('input[type="text"], input:not([type])')).find(visible) ||
-        null
-      );
-    }
-
-    showBanner("script actief op marktplaats.nl, advertentienummer: " + adNumber, "#1f3049");
-
-    async function tryAutofill() {
+    async function fill() {
       const text = await consumePendingMessage();
-      if (!text) {
-        showBanner("geen klaarstaand bericht gevonden voor " + adNumber, "#a33");
-        return;
-      }
-      showBanner("bericht gevonden, zoeken naar tekstveld...", "#1f3049");
-
-      // Wacht tot het berichtenformulier (na evt. klik op "Bericht") verschijnt.
-      // Klikt bewust NIET zelf op "Bericht" in deze eerste, voorzichtige versie
-      // - Twan klikt dat zelf aan, zodat er geen enkele twijfel is dat dit
-      // script uit zichzelf een formulier opent. Zie README.md voor de
-      // afweging om dit later evt. wel te automatiseren.
-      const observer = new MutationObserver(() => {
-        const textarea = findMessageTextarea();
-        if (textarea && !textarea.value) {
-          setReactControlledValue(textarea, text);
-          observer.disconnect();
-          showBanner("tekstveld gevonden en ingevuld - NIET verstuurd, controleer zelf", "#2a7");
-          console.info("[dealhunter-bridge] Bericht ingevuld - NIET verstuurd. Controleer en verstuur zelf.");
-        }
-      });
-      observer.observe(document.body, { childList: true, subtree: true });
-
-      // Ook direct proberen, voor het geval het veld al open staat.
-      const immediate = findMessageTextarea();
-      if (immediate && !immediate.value) {
-        setReactControlledValue(immediate, text);
-        observer.disconnect();
-        showBanner("tekstveld gevonden en ingevuld - NIET verstuurd, controleer zelf", "#2a7");
-      }
-
-      // Stop na 60s sowieso met zoeken, om niet oneindig te blijven draaien.
-      setTimeout(() => {
-        observer.disconnect();
-        showBanner("60s verstreken, geen tekstveld gevonden om in te vullen", "#a33");
+      if (!text) return showBanner("Geen bericht voor " + adNumber, "#a33");
+      showBanner("Bericht klaar. Tik op Bericht voor " + adNumber);
+      const timer = setInterval(() => {
+        if (extractAdNumber(location.pathname) !== adNumber) return clearInterval(timer);
+        const fields = Array.from(document.querySelectorAll('textarea,input[type="text"]')).filter(el =>
+          el.getClientRects().length && !el.disabled && !el.readOnly &&
+          (el.closest('[data-testid*="message" i]') ||
+          /bericht|message/i.test([el.name,el.placeholder,el.getAttribute("aria-label")].join(" "))));
+        if (fields.length !== 1) return;
+        clearInterval(timer);
+        clearTimeout(deadline);
+        const el = fields[0];
+        if (el.value) return showBanner("Bestaande tekst behouden");
+        setReactControlledValue(el, text);
+        showBanner("Ingevuld voor " + adNumber + " - controleer zelf, niet verstuurd", "#287");
+      }, 250);
+      const deadline = setTimeout(() => {
+        clearInterval(timer);
+        showBanner("Geen uniek berichtveld gevonden. Plak handmatig.", "#a33");
       }, 60000);
     }
-
-    tryAutofill();
-    // Marktplaats' eigen flow gebruikt een URL-hash (#action=...) om het
-    // berichtvenster na een verplichte login opnieuw te openen - vang dat op.
-    window.addEventListener("hashchange", tryAutofill);
+    fill().catch(() => showBanner("Opslag lezen mislukt", "#a33"));
   }
 })();
