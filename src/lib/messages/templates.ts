@@ -1,3 +1,4 @@
+import { outreachBid } from "../format-outreach";
 import type { Advertisement, AppleProduct, DealAnalysis, ProductSpecification } from "@prisma/client";
 import { formatEuro } from "../format";
 
@@ -30,22 +31,23 @@ export function buildOutreachMessages(
   messages.push({
     id: "beschikbaar",
     label: "Vraag of 'm nog te koop is",
-    text: `Hoi, is de ${naam} nog te koop? Zou je er nog een paar extra foto's van kunnen sturen? Alvast bedankt!`,
+    text: `Hoi,\n\nIs de ${naam} nog te koop? Zou je er nog een paar extra foto's van kunnen sturen?\n\nAlvast bedankt!`,
   });
 
   if (!battery) {
     messages.push({
       id: "conditie",
       label: "Vraag naar batterij/conditie",
-      text: `Hoi, ik heb interesse in je ${naam}. Wat is de batterijconditie (percentage) en zijn er gebruikssporen of schade? Groet!`,
+      text: `Hoi,\n\nIk heb interesse in je ${naam}. Wat is de batterijconditie (percentage) en zijn er gebruikssporen of schade?\n\nGroet!`,
     });
   }
 
-  if (current?.maxBidCents && current.maxBidCents > 0) {
+  const bid = outreachBid(current?.maxBidCents ?? 0);
+  if (bid > 0) {
     messages.push({
       id: "bod",
       label: "Doe een bod",
-      text: `Hoi, leuk toestel! Zou je 'm willen verkopen voor ${formatEuro(current.maxBidCents)}? Ik kan snel ophalen of overmaken. Groet!`,
+      text: `Hoi,\n\nLeuk toestel! Zou je 'm willen verkopen voor ${formatEuro(bid)}? Ik kan snel ophalen of overmaken.\n\nGroet!`,
     });
   }
 
