@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { sharedNotifyUserIds } from "@/lib/notify/shared";
 import type { Metadata } from "next";
 import { CategoriesCard } from "@/components/catalog/categories-card";
@@ -31,6 +32,11 @@ export default async function SettingsPage() {
         <h1 className="text-[32px] font-semibold tracking-tight">Instellingen</h1>
         <p className="mt-1 text-muted">Winstdoelen, kosten, belasting, integraties en limieten. Geheime sleutels worden versleuteld opgeslagen en komen nooit terug in de interface.</p>
       </div>
+      {process.env.MP_MOBILE === "1" && user!.role === "ADMIN" && (
+        <Link href="/marktplaats" className="block rounded-2xl border border-current/20 p-5 font-semibold">
+          Marktplaats · Inloggen en test beheren →
+        </Link>
+      )}
       <PushSettings initialPrefs={prefs} profiles={profiles} modelOptions={modelOptions} />
       <SavedFiltersManager filters={filters.map((f) => ({ id: f.id, name: f.name, tree: f.tree as unknown as Group }))} />
       {user!.role === "ADMIN" && <UsersCard users={users} sharedIds={sharedIds} />}

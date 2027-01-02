@@ -59,9 +59,13 @@ async function main() {
   const clear = () => fs.rmSync(dir+'armed',{force:true});
   clear();
   for (const file of ["login-request","login.sock","browser/SingletonLock","browser/SingletonCookie","browser/SingletonSocket"]) fs.rmSync(dir+file,{force:true});
+  if(fs.existsSync(dir+"reset")) {
+    fs.rmSync(dir+"browser",{recursive:true,force:true});
+    fs.rmSync(dir+"reset");
+  }
   const ctx = await chromium.launchPersistentContext(dir+'browser',{
     executablePath:'/usr/bin/chromium',headless:false,viewport:null,
-    args:['--disable-dev-shm-usage','--disable-session-crashed-bubble']
+    args:['--window-position=0,0','--window-size=540,850','--disable-dev-shm-usage','--disable-session-crashed-bubble']
   });
   const page = ctx.pages()[0] || await ctx.newPage();
   page.setDefaultTimeout(18000);
@@ -73,6 +77,7 @@ async function main() {
   };
   status('Uit. Log in en start de test.');
   let active, seen, left;
+  require("./mobile.cjs")({page,ctx,profile,clear,status,busy:()=>!!active});
   for (;;) {
     await sleep(1000);
     if (fs.existsSync(dir+'login-request')) {
@@ -101,7 +106,9 @@ async function main() {
       if (res.status() !== 200) throw Error('profile');
       const html = await res.text();
       await res.dispose();
-      const items = parse(JSON.parse(html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/)[1]));
+      const data = JSON.parse(html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/)[1]);
+      if(data.props.pageProps.headerProps.navBar.userDetails.isLoggedIn !== true) throw Error("login");
+      const items = parse(data);
       if (!seen) {
         seen = new Set(items.keys());
         status('Nulmeting klaar. Actief, bestaande advertenties overgeslagen: '+seen.size);

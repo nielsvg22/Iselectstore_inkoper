@@ -2,15 +2,16 @@
 set -eu
 umask 077
 case "$1" in
- login)
+ login|mobile)
   rm -f /state/armed /state/login.sock
-  touch /state/login-request
-  x11vnc -display :88 -auth /tmp/mp-auth -listen 127.0.0.1 -no6 -nopw -forever -rfbport 5900 >/dev/null 2>&1 &
+  socket=/state/login.sock
+  if test "$1" = mobile; then socket=/bridge/login.sock; else touch /state/login-request; fi
+  x11vnc -display :88 -auth /tmp/mp-auth -listen 127.0.0.1 -no6 -noclipboard -nopw -forever -rfbport 5900 >/dev/null 2>&1 &
   v=$!
   websockify --web=/usr/share/novnc 127.0.0.1:6080 127.0.0.1:5900 >/dev/null 2>&1 &
   w=$!
   trap 'kill "$v" "$w" 2>/dev/null || true; rm -f /state/login.sock' EXIT
-  timeout 600 socat UNIX-LISTEN:/state/login.sock,fork,mode=600 TCP:127.0.0.1:6080 ;;
+  timeout 600 socat UNIX-LISTEN:$socket,fork,mode=600 TCP:127.0.0.1:6080 ;;
  start)
   test ! -S /state/login.sock || { echo "Sluit login af"; exit 1; }
   test ! -e /state/armed || exit 1

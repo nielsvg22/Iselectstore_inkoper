@@ -18,7 +18,9 @@ services:
   web:
     build: .
     restart: unless-stopped
-    depends_on: { db: { condition: service_healthy } }
+    depends_on: { db: { condition: service_healthy }, mptrial: { condition: service_started } }
+    volumes: [mpcontrol:/bridge:ro]
+    command: ["sh", "-c", "npx prisma migrate deploy && MP_MOBILE=1 node prototypes/mptrial/server.cjs"]
     environment: &env
       DATABASE_URL: postgresql://dealhunter:${POSTGRES_PASSWORD}@db:5432/dealhunter
       APP_SECRET: ${APP_SECRET:?zet APP_SECRET}
@@ -53,8 +55,9 @@ services:
     shm_size: "384mb"
     mem_limit: 1g
     init: true
-    volumes: [mptrialdata:/state]
+    volumes: [mptrialdata:/state, mpcontrol:/bridge]
 
 volumes:
   mptrialdata:
+  mpcontrol:
   dbdata:
