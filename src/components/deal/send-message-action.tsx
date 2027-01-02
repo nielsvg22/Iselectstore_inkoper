@@ -5,7 +5,7 @@ import { useToast } from "@/components/toast";
 import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { api, ApiError } from "@/lib/client-api";
-import { stageMessageForBridge } from "@/lib/dealhunter-bridge";
+import { copyAndOpenAd } from "@/lib/dealhunter-bridge";
 
 interface OutreachMessage {
   id: string;
@@ -46,20 +46,8 @@ export function SendMessageAction({ adId, url, isDemo }: { adId: string; url: st
     }
   }
 
-  async function copyAndOpen(text: string) {
-    const staging = stageMessageForBridge(url, text);
-    // Kopiëren blijft altijd gebeuren, ongeacht of de experimentele
-    // invulbrug (userscript) geïnstalleerd is — dit is de gegarandeerde
-    // terugvaloptie (zie prototypes/marktplaats-userscript-bridge/README.md).
-    try {
-      await navigator.clipboard.writeText(text);
-      toast("Bericht gekopieerd — plak het in de chat op Marktplaats");
-    } catch {
-      toast("Kopiëren mislukt — selecteer en kopieer de tekst handmatig", "err");
-    }
-    const bridgeStatus = await staging;
-    toast("[brug] " + bridgeStatus);
-    window.open(url, "_blank", "noopener,noreferrer");
+  function copyAndOpen(text: string) {
+    void copyAndOpenAd(url, text, toast);
   }
 
   return (
@@ -69,6 +57,7 @@ export function SendMessageAction({ adId, url, isDemo }: { adId: string; url: st
       </button>
       <Dialog open={open} onClose={() => setOpen(false)} title="Stuur bericht">
         <a className="block p-2 text-sm underline" href="/api/adh-bridge-v2" download>Download Safari-brug v0.2.0</a>
+        <p className="text-xs text-muted">Op je telefoon opent Marktplaats in dit tabblad. Ga terug om hier verder te gaan.</p>
         <div className="space-y-3">
           <p className="text-sm text-muted">
             Kies een conceptbericht, kopieer het en plak het zelf in de Marktplaats-chat. Er wordt nooit automatisch iets verstuurd.

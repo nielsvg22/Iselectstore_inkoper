@@ -29,3 +29,36 @@ export function stageMessageForBridge(url: string, text: string): Promise<string
     document.dispatchEvent(new CustomEvent("adh:stage:v2", { detail: JSON.stringify({ id, url, text }) }));
   });
 }
+
+// Mobile Safari may revoke popup activation while the bridge writes storage.
+export async function copyAndOpenAd(url: string, text: string, toast: (msg: string, tone?: "ok" | "err") => void) {
+  let target: URL;
+  try {
+    target = new URL(url);
+    if (target.protocol !== "https:" || !/^(?:[a-z0-9-]+\.)*marktplaats\.nl$/i.test(target.hostname)) throw Error();
+  } catch {
+    toast("Ongeldige Marktplaats-link", "err");
+    return;
+  }
+  const staging = stageMessageForBridge(target.href, text).catch(() => "brug niet beschikbaar");
+  try {
+    await Promise.race([
+      navigator.clipboard.writeText(text),
+      new Promise<never>((_, reject) => window.setTimeout(reject, 1800)),
+    ]);
+  } catch {
+    toast("Kopiëren niet bevestigd. Controleer het bericht.", "err");
+  }
+  await staging;
+  if (navigator.maxTouchPoints === 0) {
+    try {
+      const tab = window.open("about:blank", "_blank");
+      if (tab && !tab.closed) {
+        tab.opener = null;
+        tab.location.replace(target.href);
+        return;
+      }
+    } catch { /* use same tab */ }
+  }
+  window.location.assign(target.href);
+}
