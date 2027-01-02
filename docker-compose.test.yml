@@ -47,5 +47,14 @@ services:
       start_period: 60s
       retries: 3
 
+  mptrial:
+    build: ./prototypes/mptrial
+    restart: unless-stopped
+    shm_size: "384mb"
+    mem_limit: 1g
+    init: true
+    volumes: [mptrialdata:/state]
+
 volumes:
+  mptrialdata:
   dbdata:
